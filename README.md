@@ -30,7 +30,7 @@ Updated and maintained for **Quest 2 / Horizon OS** (tested on Horizon OS Librar
 - **Suppress "Restore App" / unofficial app prompts**: Hooks `com.oculus.ocms` (`ThirdPartyPackageStartedReceiver` and `ThirdPartyPackageWarnOrBlockIntentService`) to skip unofficial-app warning dialogs.
 
 ### Passthrough (Root / Magisk)
-- **Passthrough color integration**: Detects the `quest2ptcolor` Magisk module via root (`su -c`) and provides a live preview bar, flat & 3-stop gradient presets, a visual color swatch + RGB slider picker, strength/brightness sliders, **Reset to stock**, and batched **Apply live** (restarts `mrsystemservice` at most once per Apply).
+- **Passthrough color integration**: Detects the [Quest 2 Passthrough Colorizer (`quest2ptcolor` v0.3.0)](https://github.com/snakkarike/q1-modules/releases/tag/v0.3.0) Magisk module via root (`su -c`) and provides a live preview bar, flat & 3-stop gradient presets, a visual color swatch + RGB slider picker, strength/brightness sliders, **Reset to stock**, and batched **Apply live** (restarts `mrsystemservice` at most once per Apply).
 
 ### Settings App
 - **Tabbed UI**: Organized into **Grid**, **Navigation**, **Dock**, **Apps**, and **Passthrough** tabs with a pinned **Kill launcher** button.
