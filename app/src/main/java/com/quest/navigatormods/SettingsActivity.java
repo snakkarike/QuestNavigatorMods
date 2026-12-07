@@ -14,11 +14,13 @@ import android.os.Bundle;
 import android.view.DragEvent;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
 import com.google.android.material.button.MaterialButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import com.google.android.material.slider.Slider;
 import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.tabs.TabLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -42,6 +44,7 @@ public final class SettingsActivity extends AppCompatActivity {
     private static boolean listening;
     private SharedPreferences preferences;
     private LinearLayout content;
+    private int selectedTab;
 
     @Override
     public void onCreate(Bundle state) {
@@ -98,73 +101,118 @@ public final class SettingsActivity extends AppCompatActivity {
 
         restartButton();
         text("Settings save automatically. Restart Library to apply changes.", 15, 0xffb6bfce);
-        section("App grid");
-        toggle("Customize grid", "custom_grid", true);
-        toggle("Aligned rows", "aligned", true);
-        slider("Columns", "columns", 4, 8, 6, value -> value + " columns");
-        slider("Rows", "rows", 2, 6, 4, value -> value + " rows");
-        text("Tiles shrink to fit the rows on a page. Raise the columns to fill the width again.",
-                14, 0xffb6bfce);
-        slider("Page animation", "page_speed", 1, 4, 2, value -> value + "× speed");
-        toggle("Separate folder grid", "custom_collection_grid", false);
-        slider("Folder columns", "collection_columns", 4, 8, 6, value -> value + " columns");
-        slider("Folder rows", "collection_rows", 2, 6, 4, value -> value + " rows");
 
-        section("Navigation");
-        toggle("Expanded left tabs", "sidebar", true);
-        text("Search and Sort remain available.", 14, 0xffb6bfce);
-        toggle("Sidebar rows from the top", "top_sidebar", true);
-        text("On, the rows start from the top, dropped clear of it, and hold still when Sort comes "
-                + "and goes. Off, Library centres them and they shift by half a row.", 14, 0xffb6bfce);
-        defaultTabButton();
-        collectionBarButton();
-        toggle("Hide Horizon+ banner", "hide_horizon_plus_banner", false);
-        toggle("Pin to top menu entry", "pinning", false);
-        text("Off by default: Library already has its own pin to top.", 14, 0xffb6bfce);
+        TabLayout tabs = new TabLayout(this);
+        tabs.setBackgroundColor(0xff14171d);
+        tabs.setTabTextColors(0xffb6bfce, ACCENT);
+        tabs.setSelectedTabIndicatorColor(ACCENT);
+        tabs.setTabMode(TabLayout.MODE_SCROLLABLE);
+        content.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
 
-        section("Show and hide");
-        submenu("Sidebar tabs", () -> {
+        List<LinearLayout> pages = new ArrayList<>();
+        String[] titles = {"Grid", "Navigation", "Dock", "Apps", "Passthrough"};
+        for (int i = 0; i < titles.length; i++) {
+            tabs.addTab(tabs.newTab().setText(titles[i]), i == selectedTab);
+            LinearLayout page = new LinearLayout(this);
+            page.setOrientation(LinearLayout.VERTICAL);
+            page.setVisibility(i == selectedTab ? View.VISIBLE : View.GONE);
+            content.addView(page, new LinearLayout.LayoutParams(-1, -2));
+            pages.add(page);
+        }
+        tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override
+            public void onTabSelected(TabLayout.Tab tab) {
+                selectedTab = tab.getPosition();
+                for (int i = 0; i < pages.size(); i++) {
+                    pages.get(i).setVisibility(i == selectedTab ? View.VISIBLE : View.GONE);
+                }
+                scroll.scrollTo(0, 0);
+            }
+
+            @Override
+            public void onTabUnselected(TabLayout.Tab tab) {}
+
+            @Override
+            public void onTabReselected(TabLayout.Tab tab) {}
+        });
+
+        LinearLayout root = content;
+        try {
+            content = pages.get(0);
+            section("App grid");
+            toggle("Customize grid", "custom_grid", true);
+            toggle("Aligned rows", "aligned", true);
+            slider("Columns", "columns", 4, 8, 6, value -> value + " columns");
+            slider("Rows", "rows", 2, 6, 4, value -> value + " rows");
+            text("Tiles shrink to fit the rows on a page. Raise the columns to fill the width again.",
+                    14, 0xffb6bfce);
+            slider("Page animation", "page_speed", 1, 4, 2, value -> value + "× speed");
+            toggle("Separate folder grid", "custom_collection_grid", false);
+            slider("Folder columns", "collection_columns", 4, 8, 6, value -> value + " columns");
+            slider("Folder rows", "collection_rows", 2, 6, 4, value -> value + " rows");
+
+            content = pages.get(1);
+            section("Navigation");
+            toggle("Expanded left tabs", "sidebar", true);
+            text("Search and Sort remain available.", 14, 0xffb6bfce);
+            toggle("Sidebar rows from the top", "top_sidebar", true);
+            text("On, the rows start from the top, dropped clear of it, and hold still when Sort comes "
+                    + "and goes. Off, Library centres them and they shift by half a row.", 14, 0xffb6bfce);
+            defaultTabButton();
+            collectionBarButton();
+            toggle("Hide Horizon+ banner", "hide_horizon_plus_banner", false);
+            toggle("Pin to top menu entry", "pinning", false);
+            text("Off by default: Library already has its own pin to top.", 14, 0xffb6bfce);
+            section("Sidebar tabs");
             text("Off hides the tab. Search and Sort always stay, and a tab this Library does not "
                     + "have, or has nothing to put in, is a switch that does nothing.", 14, 0xffb6bfce);
             for (String tab : Hidden.TABS) toggle(Hidden.label(tab), Hidden.tabKey(tab), Hidden.tabShown(tab));
-        });
-        submenu("Bottom bar", () -> {
+
+            content = pages.get(2);
+            section("Bottom bar");
             text("Use each switch to show or hide an item. Long-press and drag a row to reorder it.",
                     14, 0xffb6bfce);
             bottomBarEditor();
-        });
-        submenu("Status indicators", () -> {
-            toggle("Battery percentage", "battery_percentage", false);
-            for (String item : Hidden.STATUS_INDICATORS) {
-                toggle(Hidden.label(item), Hidden.statusKey(item), true);
-            }
-        });
-        submenu("Wayfinder menu", () -> {
-            text("Show, hide, or long-press and drag to reorder Wayfinder menu items.", 14, 0xffb6bfce);
-            wayfinderEditor();
-        });
-        toggle("Allow hiding any app", "hide_any_app", true);
-        text("Library will not offer Hide on Store, Chats or the other system apps. On, every tile's "
-                + "menu offers it, and the Hidden section unhides them again.", 14, 0xffb6bfce);
-        toggle("One-click hide (skip confirmation)", "one_click_hide", false);
+            submenu("Status indicators", () -> {
+                toggle("Battery percentage", "battery_percentage", false);
+                for (String item : Hidden.STATUS_INDICATORS) {
+                    toggle(Hidden.label(item), Hidden.statusKey(item), true);
+                }
+            });
+            submenu("Wayfinder menu", () -> {
+                text("Show, hide, or long-press and drag to reorder Wayfinder menu items.", 14, 0xffb6bfce);
+                wayfinderEditor();
+            });
 
-        section("Sideloaded apps");
-        toggle("Move launcher apps into the library", "promote_apps", true);
-        toggle("High-resolution original icons", "high_res_icons", true);
-        toggle("Store names and artwork", "store_metadata", true);
-        text("Looks up names and store artwork for sideloaded apps in the community catalogue and "
-                + "saves them. They appear the next time Library asks for the app.", 14, 0xffb6bfce);
-        toggle("Prefer square cover art", "store_covers", true);
-        text("On, tiles use the store's square art, as they do for store apps; off, they use the "
-                + "store icon. The other one, then the app's own icon, fill in where it is "
-                + "missing.", 14, 0xffb6bfce);
-        submenu("Keep in Unknown Sources", () -> excludedSideloadedEditor());
-        clearArtworkButton();
+            content = pages.get(3);
+            section("Hiding apps");
+            toggle("Allow hiding any app", "hide_any_app", true);
+            text("Library will not offer Hide on Store, Chats or the other system apps. On, every tile's "
+                    + "menu offers it, and the Hidden section unhides them again.", 14, 0xffb6bfce);
+            toggle("One-click hide (skip confirmation)", "one_click_hide", false);
+            section("Sideloaded apps");
+            toggle("Move launcher apps into the library", "promote_apps", true);
+            toggle("High-resolution original icons", "high_res_icons", true);
+            toggle("Store names and artwork", "store_metadata", true);
+            text("Looks up names and store artwork for sideloaded apps in the community catalogue and "
+                    + "saves them. They appear the next time Library asks for the app.", 14, 0xffb6bfce);
+            toggle("Prefer square cover art", "store_covers", true);
+            text("On, tiles use the store's square art, as they do for store apps; off, they use the "
+                    + "store icon. The other one, then the app's own icon, fill in where it is "
+                    + "missing.", 14, 0xffb6bfce);
+            submenu("Keep in Unknown Sources", () -> excludedSideloadedEditor());
+            clearArtworkButton();
+            section("App safety");
+            toggle("Hide “Restore App” warning", "hide_unofficial_dialog", true);
+            text("Stops the app manager's warning that a store app has been sideloaded or modified. "
+                    + "It takes effect on the app's next launch; the first time needs a reboot.", 14, 0xffb6bfce);
 
-        section("App safety");
-        toggle("Hide “Restore App” warning", "hide_unofficial_dialog", true);
-        text("Stops the app manager's warning that a store app has been sideloaded or modified. "
-                + "It takes effect on the app's next launch; the first time needs a reboot.", 14, 0xffb6bfce);
+            content = pages.get(4);
+            section("Passthrough color");
+            passthroughColorSection();
+        } finally {
+            content = root;
+        }
     }
 
     /**
@@ -489,6 +537,182 @@ public final class SettingsActivity extends AppCompatActivity {
             });
             content.addView(control, new LinearLayout.LayoutParams(-1, -2));
         }
+    }
+
+    private void passthroughColorSection() {
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        content.addView(container, new LinearLayout.LayoutParams(-1, -2));
+        renderPassthroughStatus(container, PassthroughColor.State.ofStatus(PassthroughColor.Status.CHECKING));
+        PassthroughColor.probe(state -> runOnUiThread(() -> renderPassthroughStatus(container, state)));
+    }
+
+    private void renderPassthroughStatus(LinearLayout container, PassthroughColor.State state) {
+        container.removeAllViews();
+        LinearLayout saved = content;
+        content = container;
+        try {
+            if (state.status() == PassthroughColor.Status.CHECKING) {
+                text("Checking for Quest 2 Passthrough Colorizer Magisk module…", 14, 0xffb6bfce);
+                return;
+            }
+            if (state.status() != PassthroughColor.Status.READY) {
+                text(state.status() == PassthroughColor.Status.DISABLED
+                        ? "Quest 2 Passthrough Colorizer Magisk module is disabled in Magisk."
+                        : "Quest 2 Passthrough Colorizer Magisk module not detected (or root access denied).",
+                        14, 0xffb6bfce);
+                MaterialButton retry = new MaterialButton(this);
+                retry.setText("Retry detection");
+                retry.setAllCaps(false);
+                retry.setOnClickListener(v -> {
+                    renderPassthroughStatus(container,
+                            PassthroughColor.State.ofStatus(PassthroughColor.Status.CHECKING));
+                    PassthroughColor.probe(next -> runOnUiThread(() -> renderPassthroughStatus(container, next)));
+                });
+                content.addView(retry, new LinearLayout.LayoutParams(-1, dp(52)));
+                return;
+            }
+
+            text("Controls the installed quest2ptcolor Magisk module live (restarts mrsystemservice).",
+                    14, 0xffb6bfce);
+            MaterialSwitch enabledSwitch = new MaterialSwitch(this);
+            enabledSwitch.setText("Enable passthrough tint");
+            enabledSwitch.setTextSize(16);
+            enabledSwitch.setTextColor(Color.WHITE);
+            enabledSwitch.setMinHeight(dp(52));
+            enabledSwitch.setChecked(state.enabled());
+            enabledSwitch.setOnCheckedChangeListener((button, checked) ->
+                    runPtColor(container, checked ? "on" : "off"));
+            content.addView(enabledSwitch, new LinearLayout.LayoutParams(-1, -2));
+
+            String[] presets = {"default", "cool", "cooler", "warm", "warmer", "multitone", "night", "pink"};
+            MaterialButton presetBtn = new MaterialButton(this);
+            presetBtn.setText("Apply preset");
+            presetBtn.setAllCaps(false);
+            presetBtn.setOnClickListener(v -> new AlertDialog.Builder(this)
+                    .setTitle("Passthrough preset")
+                    .setItems(presets, (d, which) -> runPtColor(container, "preset " + presets[which]))
+                    .show());
+            content.addView(presetBtn, new LinearLayout.LayoutParams(-1, dp(52)));
+
+            MaterialButton flatBtn = new MaterialButton(this);
+            flatBtn.setText("Flat tint color: " + state.tintColor()
+                    + (state.gradient() ? "" : " (active)"));
+            flatBtn.setAllCaps(false);
+            flatBtn.setOnClickListener(v -> showHexDialog("Flat tint color", state.tintColor(),
+                    hex -> runPtColor(container, "set " + hex)));
+            content.addView(flatBtn, new LinearLayout.LayoutParams(-1, dp(52)));
+
+            MaterialButton gradBtn = new MaterialButton(this);
+            gradBtn.setText("3-stop gradient: " + state.c0Color() + " → " + state.c1Color() + " → " + state.c2Color()
+                    + (state.gradient() ? " (active)" : ""));
+            gradBtn.setAllCaps(false);
+            gradBtn.setOnClickListener(v -> showGradientDialog(container, state));
+            content.addView(gradBtn, new LinearLayout.LayoutParams(-1, dp(52)));
+
+            ptSlider(container, "Tint strength", 0.0f, 1.0f, state.strength(),
+                    v -> String.format(java.util.Locale.US, "%.2f", v),
+                    v -> runPtColor(container, String.format(java.util.Locale.US, "strength %.2f", v)));
+
+            ptSlider(container, "Passthrough brightness", 0.50f, 2.00f, state.brightness(),
+                    v -> String.format(java.util.Locale.US, "%.2f×", v),
+                    v -> runPtColor(container, String.format(java.util.Locale.US, "brightness %.2f", v)));
+        } finally {
+            content = saved;
+        }
+    }
+
+    private void runPtColor(LinearLayout container, String args) {
+        PassthroughColor.run(args, ok -> runOnUiThread(() -> {
+            Toast.makeText(this, ok ? "Passthrough color updated" : "ptcolor command failed",
+                    Toast.LENGTH_SHORT).show();
+            PassthroughColor.probe(next -> runOnUiThread(() -> renderPassthroughStatus(container, next)));
+        }));
+    }
+
+    private void showHexDialog(String title, String initial, java.util.function.Consumer<String> onSave) {
+        EditText input = new EditText(this);
+        input.setHint("#FFD27D");
+        input.setText(initial);
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(input)
+                .setPositiveButton("Apply", (d, w) -> {
+                    String hex = cleanHex(input.getText().toString());
+                    if (hex == null) {
+                        Toast.makeText(this, "Enter a 6-digit hex color like #FFD27D", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    onSave.accept(hex);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showGradientDialog(LinearLayout container, PassthroughColor.State state) {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(8), dp(20), 0);
+        EditText c0 = new EditText(this);
+        c0.setHint("Dark (#14426E)");
+        c0.setText(state.c0Color());
+        EditText c1 = new EditText(this);
+        c1.setHint("Mid (#7FA6BD)");
+        c1.setText(state.c1Color());
+        EditText c2 = new EditText(this);
+        c2.setHint("Bright (#FFE0A6)");
+        c2.setText(state.c2Color());
+        form.addView(c0);
+        form.addView(c1);
+        form.addView(c2);
+        new AlertDialog.Builder(this)
+                .setTitle("3-stop gradient")
+                .setView(form)
+                .setPositiveButton("Apply", (d, w) -> {
+                    String h0 = cleanHex(c0.getText().toString());
+                    String h1 = cleanHex(c1.getText().toString());
+                    String h2 = cleanHex(c2.getText().toString());
+                    if (h0 == null || h1 == null || h2 == null) {
+                        Toast.makeText(this, "Enter 6-digit hex colors for all 3 stops", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    runPtColor(container, "gradient " + h0 + " " + h1 + " " + h2);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private static String cleanHex(String raw) {
+        String hex = raw.replaceAll("[^0-9A-Fa-f]", "");
+        return hex.length() == 6 ? "#" + hex.toUpperCase(java.util.Locale.US) : null;
+    }
+
+    private interface FloatFormatter { String format(float value); }
+    private interface FloatConsumer { void accept(float value); }
+
+    private void ptSlider(LinearLayout container, String title, float min, float max, float current,
+                          FloatFormatter label, FloatConsumer onCommit) {
+        float clamped = Math.max(min, Math.min(max, Math.round(current * 20f) / 20f));
+        TextView caption = text(title + " · " + label.format(clamped), 16, Color.WHITE);
+        Slider slider = new Slider(this);
+        slider.setValueFrom(min);
+        slider.setValueTo(max);
+        slider.setStepSize(0.05f);
+        slider.setValue(clamped);
+        slider.setContentDescription(title);
+        slider.setLabelFormatter(label::format);
+        slider.addOnChangeListener((bar, value, fromUser) ->
+                caption.setText(title + " · " + label.format(value)));
+        slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+            @Override
+            public void onStartTrackingTouch(Slider bar) {}
+
+            @Override
+            public void onStopTrackingTouch(Slider bar) {
+                onCommit.accept(bar.getValue());
+            }
+        });
+        container.addView(slider, new LinearLayout.LayoutParams(-1, dp(56)));
     }
 
     private int dp(int value) {

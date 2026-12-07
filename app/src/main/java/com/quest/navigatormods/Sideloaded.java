@@ -114,7 +114,7 @@ final class Sideloaded {
     }
 
     private void sweep() {
-        var stale = new HashSet<>(labels.getAll().keySet());
+        HashSet<String> stale = new HashSet<>(labels.getAll().keySet());
         stale.removeAll(launchers.keySet());
         SharedPreferences.Editor edit = labels.edit();
         for (String name : stale) edit.remove(name);

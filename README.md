@@ -39,3 +39,10 @@ Library has no launchable activity, so you have to open it in the headset yourse
 ## Credits
 
 - [**threethan**](https://github.com/threethan): MetaMetadata and Lightning Launcher which I used as reference for some parts.
+
+## License & Copyright
+
+This project is licensed under the [GNU General Public License v3.0](LICENSE).
+
+- Original **QuestNavigatorMods**: Copyright © [OrfiDev](https://github.com/OrfiDev)
+- Fork & modifications (Quest 2 / Horizon OS `1049.0.0.135.539` compatibility, UI & feature additions): Copyright © 2026 [Saurabh Nakkarike](https://github.com/snakkarike)
