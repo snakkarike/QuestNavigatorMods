@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.DragEvent;
 import android.view.Gravity;
@@ -45,6 +46,8 @@ public final class SettingsActivity extends AppCompatActivity {
     private SharedPreferences preferences;
     private LinearLayout content;
     private int selectedTab;
+    private PassthroughColor.State ptSaved;
+    private PassthroughColor.State ptDraft;
 
     @Override
     public void onCreate(Bundle state) {
@@ -539,12 +542,42 @@ public final class SettingsActivity extends AppCompatActivity {
         }
     }
 
+    private static final String[] COLOR_SWATCHES = {
+            "#FFFFFF", "#FFD27D", "#FFB347", "#FF8C42",
+            "#FF4444", "#FF6699", "#D946EF", "#B388FF",
+            "#A8C8FF", "#66CCFF", "#22D3EE", "#55FF88",
+            "#A3E635", "#D4A373", "#14426E", "#1B0B54"
+    };
+
+    private record PtPreset(String label, boolean gradient, String tint, float strength, float brightness,
+                            String c0, String c1, String c2) {}
+
+    private static final PtPreset[] PT_PRESETS = {
+            new PtPreset("Warm", false, "#FFD27D", 0.55f, 1.10f, "#14426E", "#7FA6BD", "#FFE0A6"),
+            new PtPreset("Amber", false, "#FFB347", 0.80f, 1.15f, "#14426E", "#7FA6BD", "#FFE0A6"),
+            new PtPreset("Cool", false, "#A8C8FF", 0.50f, 1.05f, "#14426E", "#7FA6BD", "#FFE0A6"),
+            new PtPreset("Ice", false, "#66CCFF", 0.80f, 1.10f, "#14426E", "#7FA6BD", "#FFE0A6"),
+            new PtPreset("Night Vision", false, "#55FF88", 1.00f, 1.00f, "#14426E", "#7FA6BD", "#FFE0A6"),
+            new PtPreset("Neon Pink", false, "#FF6699", 1.00f, 1.00f, "#14426E", "#7FA6BD", "#FFE0A6"),
+            new PtPreset("Darkroom Red", false, "#FF4444", 0.85f, 1.00f, "#14426E", "#7FA6BD", "#FFE0A6"),
+            new PtPreset("Violet", false, "#B388FF", 0.75f, 1.05f, "#14426E", "#7FA6BD", "#FFE0A6"),
+            new PtPreset("Multitone (Gradient)", true, "#FFD27D", 0.55f, 1.05f, "#14426E", "#7FA6BD", "#FFE0A6"),
+            new PtPreset("Sunset (Gradient)", true, "#FFD27D", 0.55f, 1.10f, "#2B1055", "#D64550", "#FFD166"),
+            new PtPreset("Cyberpunk (Gradient)", true, "#FFD27D", 0.55f, 1.05f, "#120458", "#FF00A0", "#00F0FF"),
+            new PtPreset("Thermal (Gradient)", true, "#FFD27D", 0.55f, 1.10f, "#1B0B54", "#E63946", "#FFF3B0"),
+            new PtPreset("Ocean (Gradient)", true, "#FFD27D", 0.55f, 1.10f, "#072540", "#1B7F8E", "#A8F9FF")
+    };
+
     private void passthroughColorSection() {
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
         content.addView(container, new LinearLayout.LayoutParams(-1, -2));
         renderPassthroughStatus(container, PassthroughColor.State.ofStatus(PassthroughColor.Status.CHECKING));
-        PassthroughColor.probe(state -> runOnUiThread(() -> renderPassthroughStatus(container, state)));
+        PassthroughColor.probe(state -> runOnUiThread(() -> {
+            ptSaved = state;
+            ptDraft = state;
+            renderPassthroughStatus(container, state);
+        }));
     }
 
     private void renderPassthroughStatus(LinearLayout container, PassthroughColor.State state) {
@@ -567,67 +600,333 @@ public final class SettingsActivity extends AppCompatActivity {
                 retry.setOnClickListener(v -> {
                     renderPassthroughStatus(container,
                             PassthroughColor.State.ofStatus(PassthroughColor.Status.CHECKING));
-                    PassthroughColor.probe(next -> runOnUiThread(() -> renderPassthroughStatus(container, next)));
+                    PassthroughColor.probe(next -> runOnUiThread(() -> {
+                        ptSaved = next;
+                        ptDraft = next;
+                        renderPassthroughStatus(container, next);
+                    }));
                 });
                 content.addView(retry, new LinearLayout.LayoutParams(-1, dp(52)));
                 return;
             }
 
-            text("Controls the installed quest2ptcolor Magisk module live (restarts mrsystemservice).",
-                    14, 0xffb6bfce);
+            boolean dirty = ptSaved != null && !ptSaved.equals(state);
+
+            // Live color preview bar
+            View preview = new View(this);
+            preview.setBackground(makePreviewDrawable(state));
+            LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(-1, dp(36));
+            previewLp.bottomMargin = dp(8);
+            content.addView(preview, previewLp);
+
+            String summary = !state.enabled()
+                    ? "Stock greyscale (tint disabled)"
+                    : state.gradient()
+                    ? String.format(java.util.Locale.US, "3-stop gradient · %s → %s → %s · %.2f×",
+                            state.c0Color(), state.c1Color(), state.c2Color(), state.brightness())
+                    : String.format(java.util.Locale.US, "Flat tint · %s · strength %.2f · %.2f×",
+                            state.tintColor(), state.strength(), state.brightness());
+            text(summary + (dirty ? "  [Pending — tap Apply live]" : ""),
+                    13, dirty ? ACCENT : 0xffb6bfce);
+
             MaterialSwitch enabledSwitch = new MaterialSwitch(this);
             enabledSwitch.setText("Enable passthrough tint");
             enabledSwitch.setTextSize(16);
             enabledSwitch.setTextColor(Color.WHITE);
-            enabledSwitch.setMinHeight(dp(52));
+            enabledSwitch.setMinHeight(dp(50));
             enabledSwitch.setChecked(state.enabled());
             enabledSwitch.setOnCheckedChangeListener((button, checked) ->
-                    runPtColor(container, checked ? "on" : "off"));
+                    updateDraft(container, new PassthroughColor.State(
+                            state.status(), checked, state.gradient(), state.tintColor(),
+                            state.strength(), state.brightness(),
+                            state.c0Color(), state.c1Color(), state.c2Color())));
             content.addView(enabledSwitch, new LinearLayout.LayoutParams(-1, -2));
 
-            String[] presets = {"default", "cool", "cooler", "warm", "warmer", "multitone", "night", "pink"};
+            MaterialSwitch gradSwitch = new MaterialSwitch(this);
+            gradSwitch.setText("3-stop gradient mode");
+            gradSwitch.setTextSize(16);
+            gradSwitch.setTextColor(Color.WHITE);
+            gradSwitch.setMinHeight(dp(50));
+            gradSwitch.setChecked(state.gradient());
+            gradSwitch.setOnCheckedChangeListener((button, checked) ->
+                    updateDraft(container, new PassthroughColor.State(
+                            state.status(), true, checked, state.tintColor(),
+                            state.strength(), state.brightness(),
+                            state.c0Color(), state.c1Color(), state.c2Color())));
+            content.addView(gradSwitch, new LinearLayout.LayoutParams(-1, -2));
+
             MaterialButton presetBtn = new MaterialButton(this);
-            presetBtn.setText("Apply preset");
+            presetBtn.setText("Choose preset (flat & gradient)");
             presetBtn.setAllCaps(false);
-            presetBtn.setOnClickListener(v -> new AlertDialog.Builder(this)
-                    .setTitle("Passthrough preset")
-                    .setItems(presets, (d, which) -> runPtColor(container, "preset " + presets[which]))
-                    .show());
-            content.addView(presetBtn, new LinearLayout.LayoutParams(-1, dp(52)));
+            presetBtn.setOnClickListener(v -> showPresetDialog(container, state));
+            content.addView(presetBtn, new LinearLayout.LayoutParams(-1, dp(50)));
 
-            MaterialButton flatBtn = new MaterialButton(this);
-            flatBtn.setText("Flat tint color: " + state.tintColor()
-                    + (state.gradient() ? "" : " (active)"));
-            flatBtn.setAllCaps(false);
-            flatBtn.setOnClickListener(v -> showHexDialog("Flat tint color", state.tintColor(),
-                    hex -> runPtColor(container, "set " + hex)));
-            content.addView(flatBtn, new LinearLayout.LayoutParams(-1, dp(52)));
+            if (!state.gradient()) {
+                colorRowButton(container, "Flat tint color", state.tintColor(), hex ->
+                        updateDraft(container, new PassthroughColor.State(
+                                state.status(), true, false, hex,
+                                state.strength() < 0.05f ? 0.60f : state.strength(),
+                                state.brightness(),
+                                state.c0Color(), state.c1Color(), state.c2Color())));
 
-            MaterialButton gradBtn = new MaterialButton(this);
-            gradBtn.setText("3-stop gradient: " + state.c0Color() + " → " + state.c1Color() + " → " + state.c2Color()
-                    + (state.gradient() ? " (active)" : ""));
-            gradBtn.setAllCaps(false);
-            gradBtn.setOnClickListener(v -> showGradientDialog(container, state));
-            content.addView(gradBtn, new LinearLayout.LayoutParams(-1, dp(52)));
-
-            ptSlider(container, "Tint strength", 0.0f, 1.0f, state.strength(),
-                    v -> String.format(java.util.Locale.US, "%.2f", v),
-                    v -> runPtColor(container, String.format(java.util.Locale.US, "strength %.2f", v)));
+                ptSlider(container, "Tint strength", 0.0f, 1.0f, state.strength(),
+                        v -> String.format(java.util.Locale.US, "%.2f", v),
+                        v -> updateDraft(container, new PassthroughColor.State(
+                                state.status(), state.enabled(), state.gradient(), state.tintColor(),
+                                v, state.brightness(),
+                                state.c0Color(), state.c1Color(), state.c2Color())));
+            } else {
+                colorRowButton(container, "Shadows (C0)", state.c0Color(), hex ->
+                        updateDraft(container, new PassthroughColor.State(
+                                state.status(), true, true, state.tintColor(),
+                                state.strength(), state.brightness(),
+                                hex, state.c1Color(), state.c2Color())));
+                colorRowButton(container, "Midtones (C1)", state.c1Color(), hex ->
+                        updateDraft(container, new PassthroughColor.State(
+                                state.status(), true, true, state.tintColor(),
+                                state.strength(), state.brightness(),
+                                state.c0Color(), hex, state.c2Color())));
+                colorRowButton(container, "Highlights (C2)", state.c2Color(), hex ->
+                        updateDraft(container, new PassthroughColor.State(
+                                state.status(), true, true, state.tintColor(),
+                                state.strength(), state.brightness(),
+                                state.c0Color(), state.c1Color(), hex)));
+            }
 
             ptSlider(container, "Passthrough brightness", 0.50f, 2.00f, state.brightness(),
                     v -> String.format(java.util.Locale.US, "%.2f×", v),
-                    v -> runPtColor(container, String.format(java.util.Locale.US, "brightness %.2f", v)));
+                    v -> updateDraft(container, new PassthroughColor.State(
+                            state.status(), state.enabled(), state.gradient(), state.tintColor(),
+                            state.strength(), v,
+                            state.c0Color(), state.c1Color(), state.c2Color())));
+
+            // Apply live + Reset to stock row (restarts mrsystemservice at most once)
+            LinearLayout actions = new LinearLayout(this);
+            actions.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams actionsLp = new LinearLayout.LayoutParams(-1, -2);
+            actionsLp.topMargin = dp(8);
+
+            MaterialButton applyBtn = new MaterialButton(this);
+            applyBtn.setText(dirty ? "Apply live *" : "Apply live");
+            applyBtn.setAllCaps(false);
+            applyBtn.setEnabled(dirty);
+            applyBtn.setOnClickListener(v -> applyPtState(container, state));
+            LinearLayout.LayoutParams applyLp = new LinearLayout.LayoutParams(0, dp(52), 1f);
+            applyLp.rightMargin = dp(8);
+            actions.addView(applyBtn, applyLp);
+
+            MaterialButton resetBtn = new MaterialButton(this);
+            resetBtn.setText("Reset to stock");
+            resetBtn.setAllCaps(false);
+            resetBtn.setOnClickListener(v -> applyPtState(container, PassthroughColor.State.stock()));
+            actions.addView(resetBtn, new LinearLayout.LayoutParams(0, dp(52), 1f));
+
+            content.addView(actions, actionsLp);
         } finally {
             content = saved;
         }
     }
 
-    private void runPtColor(LinearLayout container, String args) {
-        PassthroughColor.run(args, ok -> runOnUiThread(() -> {
-            Toast.makeText(this, ok ? "Passthrough color updated" : "ptcolor command failed",
+    private void updateDraft(LinearLayout container, PassthroughColor.State next) {
+        ptDraft = next;
+        container.post(() -> {
+            if (ptDraft == next) renderPassthroughStatus(container, next);
+        });
+    }
+
+    private void applyPtState(LinearLayout container, PassthroughColor.State desired) {
+        Toast.makeText(this, "Applying passthrough color…", Toast.LENGTH_SHORT).show();
+        PassthroughColor.apply(desired, ok -> runOnUiThread(() -> {
+            Toast.makeText(this, ok ? "Passthrough color applied live" : "ptcolor apply failed",
                     Toast.LENGTH_SHORT).show();
-            PassthroughColor.probe(next -> runOnUiThread(() -> renderPassthroughStatus(container, next)));
+            PassthroughColor.probe(next -> runOnUiThread(() -> {
+                ptSaved = next;
+                ptDraft = next;
+                renderPassthroughStatus(container, next);
+            }));
         }));
+    }
+
+    private GradientDrawable makePreviewDrawable(PassthroughColor.State state) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setCornerRadius(dp(10));
+        gd.setStroke(dp(1), 0x44ffffff);
+        if (!state.enabled()) {
+            gd.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
+            gd.setColors(new int[]{0xff2a2a2a, 0xff808080, 0xffe0e0e0});
+        } else if (state.gradient()) {
+            gd.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
+            gd.setColors(new int[]{
+                    parseColorSafe(state.c0Color(), 0xff14426E),
+                    parseColorSafe(state.c1Color(), 0xff7FA6BD),
+                    parseColorSafe(state.c2Color(), 0xffFFE0A6)
+            });
+        } else {
+            gd.setColor(parseColorSafe(state.tintColor(), 0xffFFD27D));
+        }
+        return gd;
+    }
+
+    private void colorRowButton(LinearLayout container, String label, String hex,
+                                java.util.function.Consumer<String> onPick) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.topMargin = dp(4);
+
+        View swatch = new View(this);
+        GradientDrawable dot = new GradientDrawable();
+        dot.setCornerRadius(dp(8));
+        dot.setColor(parseColorSafe(hex, Color.WHITE));
+        dot.setStroke(dp(1), 0x66ffffff);
+        swatch.setBackground(dot);
+        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(dp(36), dp(36));
+        swLp.rightMargin = dp(10);
+        row.addView(swatch, swLp);
+
+        MaterialButton btn = new MaterialButton(this);
+        btn.setText(label + ": " + hex);
+        btn.setAllCaps(false);
+        btn.setOnClickListener(v -> showColorPickerDialog(label, hex, onPick));
+        row.addView(btn, new LinearLayout.LayoutParams(0, dp(50), 1f));
+
+        container.addView(row, rowLp);
+    }
+
+    private void showPresetDialog(LinearLayout container, PassthroughColor.State state) {
+        String[] labels = new String[PT_PRESETS.length];
+        for (int i = 0; i < PT_PRESETS.length; i++) labels[i] = PT_PRESETS[i].label();
+        new AlertDialog.Builder(this)
+                .setTitle("Passthrough preset")
+                .setItems(labels, (d, which) -> {
+                    PtPreset p = PT_PRESETS[which];
+                    updateDraft(container, new PassthroughColor.State(
+                            state.status(), true, p.gradient(), p.tint(), p.strength(),
+                            p.brightness(), p.c0(), p.c1(), p.c2()));
+                })
+                .show();
+    }
+
+    private void showColorPickerDialog(String title, String initialHex,
+                                       java.util.function.Consumer<String> onSave) {
+        int initial = parseColorSafe(initialHex, 0xffFFD27D);
+        final int[] rgb = {Color.red(initial), Color.green(initial), Color.blue(initial)};
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(12), dp(18), dp(4));
+
+        View preview = new View(this);
+        GradientDrawable previewBg = new GradientDrawable();
+        previewBg.setCornerRadius(dp(10));
+        previewBg.setStroke(dp(1), 0x66ffffff);
+        previewBg.setColor(Color.rgb(rgb[0], rgb[1], rgb[2]));
+        preview.setBackground(previewBg);
+        LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(-1, dp(42));
+        pLp.bottomMargin = dp(8);
+        root.addView(preview, pLp);
+
+        TextView hexLabel = new TextView(this);
+        hexLabel.setTextColor(Color.WHITE);
+        hexLabel.setTextSize(15);
+        hexLabel.setTypeface(Typeface.MONOSPACE);
+        hexLabel.setText(formatHex(rgb));
+        hexLabel.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.addView(hexLabel);
+
+        // 4x4 quick swatch grid
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(-1, -2);
+        gLp.topMargin = dp(8);
+        gLp.bottomMargin = dp(8);
+
+        Slider[] channelSliders = new Slider[3];
+        Runnable syncUi = () -> {
+            int color = Color.rgb(rgb[0], rgb[1], rgb[2]);
+            previewBg.setColor(color);
+            hexLabel.setText(formatHex(rgb));
+            for (int c = 0; c < 3; c++) {
+                if (channelSliders[c] != null && Math.round(channelSliders[c].getValue()) != rgb[c]) {
+                    channelSliders[c].setValue(rgb[c]);
+                }
+            }
+        };
+
+        for (int r = 0; r < 4; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 4; c++) {
+                String swHex = COLOR_SWATCHES[r * 4 + c];
+                int swColor = parseColorSafe(swHex, Color.WHITE);
+                View sw = new View(this);
+                GradientDrawable swBg = new GradientDrawable();
+                swBg.setCornerRadius(dp(8));
+                swBg.setColor(swColor);
+                swBg.setStroke(dp(1), 0x55ffffff);
+                sw.setBackground(swBg);
+                sw.setOnClickListener(v -> {
+                    rgb[0] = Color.red(swColor);
+                    rgb[1] = Color.green(swColor);
+                    rgb[2] = Color.blue(swColor);
+                    syncUi.run();
+                });
+                LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(0, dp(36), 1f);
+                sLp.setMargins(dp(3), dp(3), dp(3), dp(3));
+                row.addView(sw, sLp);
+            }
+            grid.addView(row);
+        }
+        root.addView(grid, gLp);
+
+        String[] chNames = {"Red", "Green", "Blue"};
+        for (int i = 0; i < 3; i++) {
+            int idx = i;
+            TextView chCap = new TextView(this);
+            chCap.setTextColor(0xffb6bfce);
+            chCap.setTextSize(13);
+            chCap.setText(chNames[idx] + ": " + rgb[idx]);
+            root.addView(chCap);
+
+            Slider s = new Slider(this);
+            s.setValueFrom(0f);
+            s.setValueTo(255f);
+            s.setStepSize(1f);
+            s.setValue(rgb[idx]);
+            s.addOnChangeListener((bar, val, fromUser) -> {
+                int iv = Math.round(val);
+                chCap.setText(chNames[idx] + ": " + iv);
+                if (fromUser) {
+                    rgb[idx] = iv;
+                    previewBg.setColor(Color.rgb(rgb[0], rgb[1], rgb[2]));
+                    hexLabel.setText(formatHex(rgb));
+                }
+            });
+            channelSliders[idx] = s;
+            root.addView(s, new LinearLayout.LayoutParams(-1, dp(44)));
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(root)
+                .setPositiveButton("Select", (d, w) -> onSave.accept(formatHex(rgb)))
+                .setNeutralButton("Type hex", (d, w) -> showHexDialog(title, formatHex(rgb), onSave))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private static String formatHex(int[] rgb) {
+        return String.format(java.util.Locale.US, "#%02X%02X%02X", rgb[0], rgb[1], rgb[2]);
+    }
+
+    private static int parseColorSafe(String hex, int fallback) {
+        if (hex == null || hex.isEmpty()) return fallback;
+        try {
+            return Color.parseColor(hex);
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
     }
 
     private void showHexDialog(String title, String initial, java.util.function.Consumer<String> onSave) {
@@ -637,46 +936,13 @@ public final class SettingsActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setView(input)
-                .setPositiveButton("Apply", (d, w) -> {
+                .setPositiveButton("Select", (d, w) -> {
                     String hex = cleanHex(input.getText().toString());
                     if (hex == null) {
                         Toast.makeText(this, "Enter a 6-digit hex color like #FFD27D", Toast.LENGTH_SHORT).show();
                         return;
                     }
                     onSave.accept(hex);
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
-    }
-
-    private void showGradientDialog(LinearLayout container, PassthroughColor.State state) {
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(20), dp(8), dp(20), 0);
-        EditText c0 = new EditText(this);
-        c0.setHint("Dark (#14426E)");
-        c0.setText(state.c0Color());
-        EditText c1 = new EditText(this);
-        c1.setHint("Mid (#7FA6BD)");
-        c1.setText(state.c1Color());
-        EditText c2 = new EditText(this);
-        c2.setHint("Bright (#FFE0A6)");
-        c2.setText(state.c2Color());
-        form.addView(c0);
-        form.addView(c1);
-        form.addView(c2);
-        new AlertDialog.Builder(this)
-                .setTitle("3-stop gradient")
-                .setView(form)
-                .setPositiveButton("Apply", (d, w) -> {
-                    String h0 = cleanHex(c0.getText().toString());
-                    String h1 = cleanHex(c1.getText().toString());
-                    String h2 = cleanHex(c2.getText().toString());
-                    if (h0 == null || h1 == null || h2 == null) {
-                        Toast.makeText(this, "Enter 6-digit hex colors for all 3 stops", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    runPtColor(container, "gradient " + h0 + " " + h1 + " " + h2);
                 })
                 .setNegativeButton("Cancel", null)
                 .show();

@@ -2,6 +2,14 @@
 
 All notable changes to QuestNavigatorMods (Quest 2 / Horizon OS `1049.0.0.135.539` fork) are documented in this file.
 
+## [1.0.173] - 2026-12-07
+
+### Added & Improved
+- **Visual Passthrough Color Picker**: Added a 4×4 color swatch grid, R/G/B sliders, and live preview (with optional hex entry) so you don't need the VR keyboard.
+- **3-Stop Gradient UI & Presets**: Added a **3-stop gradient mode** toggle with `Shadows (C0)`, `Midtones (C1)`, and `Highlights (C2)` color pickers, plus 8 flat presets (*Warm*, *Amber*, *Cool*, *Ice*, *Night Vision*, *Neon Pink*, *Darkroom Red*, *Violet*) and 5 gradient presets (*Multitone*, *Sunset*, *Cyberpunk*, *Thermal*, *Ocean*).
+- **Batched Live Apply & Reset**: All Passthrough edits stay in draft with a live preview bar until you tap **Apply live** (writes `tint.conf` in one `su` call and restarts `mrsystemservice` at most once), plus a one-tap **Reset to stock** button.
+- **Documentation**: Rewrote `README.md` with complete feature documentation, installation/build instructions, and GPL-3.0 credits.
+
 ## [1.0.172] - 2026-12-07
 
 ### Compatibility Fixes (Horizon OS Library `1049.0.0.135.539`)
@@ -20,7 +28,7 @@ All notable changes to QuestNavigatorMods (Quest 2 / Horizon OS `1049.0.0.135.53
 - **Feature gate overrides**: **Hide Horizon+ banner** and **System bar in folders** (`Default` / `Always show` / `Always hide`).
 - **Keep in Unknown Sources**: Per-app toggles (`excluded_sideloaded`) to keep selected sideloaded apps out of **All**.
 - **Extra OCMS safety hook**: Guards `ThirdPartyPackageWarnOrBlockIntentService.onHandleIntent` alongside `ThirdPartyPackageStartedReceiver`.
-- **Passthrough color integration**: Detects the `quest2ptcolor` Magisk module via root (`su -c`) and provides live controls for enabling, presets (`default`, `cool`, `warm`, `cooler`, `warmer`), flat hex color, tint strength, and brightness.
+- **Passthrough color integration**: Detects the `quest2ptcolor` Magisk module via root (`su -c`) and provides a live preview bar, flat & 3-stop gradient presets, a visual 4×4 color swatch + RGB slider picker (no keyboard needed), 3-stop gradient controls (`Shadows C0`, `Midtones C1`, `Highlights C2`), strength/brightness sliders, **Reset to stock**, and batched **Apply live** (restarts `mrsystemservice` at most once per Apply).
 - **Tabbed Settings UI**: Organized settings into **Grid**, **Navigation**, **Dock**, **Apps**, and **Passthrough** tabs with a pinned **Kill launcher** header.
 
 ### Changed & Documentation
