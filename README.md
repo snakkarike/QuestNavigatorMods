@@ -1,44 +1,69 @@
 # QuestNavigatorMods
 
-Made with GPT 5.6 Sol, 6 Astra, Claude Opus 5, Fable 5.1. There's a bunch of slop but I did do a few refactoring passes to reduce it but eh whatever the code is good enough now imo. GPT-6 and Opus 5 mainly, GPT-6 solved the hardest stuff and did most of the initial work while Opus 5 handled the more easy tasks.
+An Xposed (LSPosed) module and companion settings app that customizes and enhances the Meta Horizon OS Navigator (Quest Library) panel.
 
-An Xposed module that fixes the Horizon Navigator (Quest Library) panel, with a small settings app. Only tested on Horizon OS 2.6+.
+Updated and maintained for **Quest 2 / Horizon OS** (tested on Horizon OS Library `1049.0.0.135.539`).
 
-## What it does
+## Features
 
-- **Denser grid.** 4–8 columns, 2–6 rows, tiles shrink to fit. Optional aligned rows, and up to 4× page-flip speed.
-- **A usable left sidebar.** The icon-only rail becomes a labelled, left-justified list with Search and Sort, and Sort's menu opens above its button instead of off the panel.
-- **Hide and arrange what you want.** Sidebar tabs and bottom-bar items have visibility switches; bottom-bar buttons and its optional divider can also be reordered.
-- **Show what Library won't.** Employee Only in the sidebar, plus Store, Browser and Search in the bottom bar, can be enabled even though Library normally keeps them out of view.
-- **Hide any app.** Library already has Hide, it just refuses to offer it on Store, Chats and other system tiles. That refusal is removed.
-- **Sideloaded apps in the normal library.** Anything with a launcher shortcut moves out of Unknown Sources into All, with a real name and icon. Apps without one stay put.
-- **Pin to top.** In every app's menu, above whatever sort order is selected.
-- **No modding popup.** The "Restore App" nag on every launch of a modified store app is skipped.
-- **Icons from [MetaMetadata](https://github.com/threethan/MetaMetadata).** The app's real icon is used instead of the generic one, and the name is taken from MetaMetadata if available. Falls back to the app's own built in name and icon if not. Note that since I removed the Quest official icons and MetaMetadata doesn't have foreground/background separation, some apps might not have the cool floating effect.
+### Grid & Folders
+- **Custom Library grid**: Configure 4–8 columns, 2–6 rows, optional aligned rows, and up to 4× page-flip speed.
+- **Separate folder grid**: Independently customize columns and rows inside folders/collections.
+- **Folder system bar control**: Choose **Default**, **Always show**, or **Always hide** for the bottom system bar inside folder views.
+
+### Sidebar & Navigation
+- **Expanded left sidebar**: Replaces the icon-only rail with a labelled, left-justified list (configurable top/bottom alignment) with Search and Sort, and opens the Sort menu above its button.
+- **Default tab**: Open Library to **Default**, **Remember last**, or any specific tab.
+- **Tab visibility & hidden tabs**: Show/hide sidebar tabs, including unlocking **Employee Only**.
+- **Hide Horizon+ banner**: Optionally hide the Horizon+ non-subscriber banner CTA.
+
+### Dock & Status Bar
+- **Bottom-bar customization**: Show/hide and drag-reorder dock buttons (including **Store**, **Browser**, and **Search**).
+- **Multiple dividers**: Add, remove, toggle, and reorder multiple dock dividers.
+- **Status indicators & battery %**: Toggle **Time**, **Wi-Fi**, **Battery**, and **Privacy** indicators individually, and display **Battery percentage** on the dock battery icon.
+- **Wayfinder menu editor**: Show, hide, and reorder Wayfinder items (`Travel`, `Report Abuse`, `Leave`, `Quit`).
+
+### Apps, Sideloaded & Safety
+- **Pin to top**: Pin any app to the top of the Library regardless of the active sort order.
+- **Hide any app & one-click hide**: Unlocks hiding for system tiles (e.g., Store, Chats) and optionally skips the hide confirmation dialog.
+- **Sideloaded apps in All**: Promotes launcher apps from Unknown Sources into the **All** tab with real icons/titles (via [MetaMetadata](https://github.com/threethan/MetaMetadata), store covers, or APK resources), with per-app exclusions (**Keep in Unknown Sources**).
+- **Suppress "Restore App" / unofficial app prompts**: Hooks `com.oculus.ocms` (`ThirdPartyPackageStartedReceiver` and `ThirdPartyPackageWarnOrBlockIntentService`) to skip unofficial-app warning dialogs.
+
+### Passthrough (Root / Magisk)
+- **Passthrough color integration**: Detects the `quest2ptcolor` Magisk module via root (`su -c`) and provides live controls in the **Passthrough** tab for enable/disable, presets (`default`, `cool`, `warm`, `cooler`, `warmer`), flat hex tint color, strength, and brightness.
+
+### Settings App
+- **Tabbed UI**: Organized into **Grid**, **Navigation**, **Dock**, **Apps**, and **Passthrough** tabs with a pinned **Kill launcher** button.
 
 ## Installing
 
-Enable the module for **both** `com.oculus.panelapp.library` and `com.oculus.ocms`, then reboot. Settings apply on **Kill launcher** + reopening Library.
+1. Install the APK on your Quest.
+2. In **LSPosed**, enable **QuestNavigatorMods** and select both scopes:
+   - `com.oculus.panelapp.library`
+   - `com.oculus.ocms`
+3. Reboot the headset.
+4. Open **QuestNavigatorMods** to configure settings, then tap **Kill launcher** and reopen the Library panel for changes to apply.
 
 ## Building
 
-Android SDK 37, JDK 17+:
-
-```
-./gradlew :app:assembleDebug
-```
-
-On Windows `build.ps1` does the whole loop — bump version, build, verify signing, install over adb, save to `builds/`. `-RestartLauncher` force-stops Library so the next open picks up the build:
+Requires Android SDK and JDK 17+:
 
 ```powershell
-.\build.ps1 -JavaHome 'C:\Program Files\OpenJDK\jdk-25' -RestartLauncher
+.\gradlew.bat :app:assembleDebug
 ```
 
-Library has no launchable activity, so you have to open it in the headset yourself.
+Or use `build.ps1` on Windows to build, verify signing, install over ADB, and save to `builds/`:
+
+```powershell
+.\build.ps1 -RestartLauncher
+```
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Credits
 
-- [**threethan**](https://github.com/threethan): MetaMetadata and Lightning Launcher which I used as reference for some parts.
+- [**OrfiDev**](https://github.com/OrfiDev): Original **QuestNavigatorMods** author.
+- [**threethan**](https://github.com/threethan): [MetaMetadata](https://github.com/threethan/MetaMetadata) and Lightning Launcher references.
 
 ## License & Copyright
 
