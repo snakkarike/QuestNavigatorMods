@@ -30,6 +30,7 @@ import io.github.libxposed.api.XposedModule;
 public final class QuestNavigatorMods extends XposedModule {
     static final String TAG = "QuestNavigatorMods";
     static final String LIBRARY = "com.oculus.panelapp.library";
+    static final String SYSTEMUX = "com.oculus.systemux";
     static final String OCMS = "com.oculus.ocms";
     private static final String AIDL = "com.meta.libraries.appmanager.aidl.";
     private static final String LAUNCH_RECEIVER = "com.oculus.ocms.library.receiver.ThirdPartyPackageStartedReceiver";
@@ -37,6 +38,7 @@ public final class QuestNavigatorMods extends XposedModule {
 
     private SharedPreferences settings;
     private NavigatorLayout layout;
+    private SystemUxMods systemUx;
     private Sideloaded sideloaded;
     // SharedPreferences keeps listeners weakly; these fields keep them alive.
     private SharedPreferences.OnSharedPreferenceChangeListener settingsListener;
@@ -44,7 +46,8 @@ public final class QuestNavigatorMods extends XposedModule {
     @Override
     public void onModuleLoaded(ModuleLoadedParam param) {
         String process = param.getProcessName();
-        boolean wanted = !param.isSystemServer() && (sameApp(process, LIBRARY) || sameApp(process, OCMS));
+        boolean wanted = !param.isSystemServer()
+                && (sameApp(process, LIBRARY) || sameApp(process, SYSTEMUX) || sameApp(process, OCMS));
         if (!wanted) detach();
     }
 
@@ -64,6 +67,9 @@ public final class QuestNavigatorMods extends XposedModule {
             suppressRestoreDialog(param.getClassLoader());
         } else if (LIBRARY.equals(param.getPackageName())) {
             installLibrary(param.getClassLoader());
+        } else if (SYSTEMUX.equals(param.getPackageName())) {
+            systemUx = new SystemUxMods(this, settings);
+            systemUx.install(param.getClassLoader(), param.getApplicationInfo().sourceDir);
         }
     }
 

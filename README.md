@@ -33,14 +33,18 @@ Updated and maintained for **Quest 2 / Horizon OS** (tested on Horizon OS Librar
 - **Passthrough color integration**: Detects the [Quest 2 Passthrough Colorizer (`quest2ptcolor` v0.3.0)](https://github.com/snakkarike/q1-modules/releases/tag/v0.3.0) Magisk module via root (`su -c`) and provides a live preview bar, flat & 3-stop gradient presets, a visual color swatch + RGB slider picker, strength/brightness sliders, **Reset to stock**, and batched **Apply live** (restarts `mrsystemservice` at most once per Apply).
 
 ### Settings App
-- **Tabbed UI**: Organized into **Grid**, **Navigation**, **Dock**, **Apps**, and **Passthrough** tabs with a pinned **Kill launcher** button.
+- **Tabbed, mode-aware UI**: Auto-detects **Navigator mode** vs **Dock mode** (`UiMode`) and switches tabs accordingly (with a manual view toggle and a pinned **Kill launcher** button).
+
+### Dock Mode (`com.oculus.systemux`)
+- **Dock Library customization**: Customize Dock Library grid columns (`3–7`) and hide **Quest+**, **Worlds**, **PC tab**, and the **Edu banner**.
 
 ## Installing
 
 1. Install the APK on your Quest.
-2. In **LSPosed**, enable **QuestNavigatorMods** and select both scopes:
-   - `com.oculus.panelapp.library`
-   - `com.oculus.ocms`
+2. In **LSPosed**, enable **QuestNavigatorMods** and select the scopes:
+   - `com.oculus.panelapp.library` (Navigator mode)
+   - `com.oculus.systemux` (Dock mode)
+   - `com.oculus.ocms` (App safety)
 3. Reboot the headset.
 4. Open **QuestNavigatorMods** to configure settings, then tap **Kill launcher** and reopen the Library panel for changes to apply.
 

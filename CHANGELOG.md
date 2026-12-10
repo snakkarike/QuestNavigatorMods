@@ -2,6 +2,19 @@
 
 All notable changes to QuestNavigatorMods (Quest 2 / Horizon OS `1049.0.0.135.539` fork) are documented in this file.
 
+## [1.0.174] - 2026-12-08
+
+### Added
+- **Navigator vs Dock mode detection (`UiMode`)**: Automatically detects whether the headset is in **Navigator mode** (`com.oculus.panelapp.library`) or classic **Dock mode** (`com.oculus.systemux`) and adapts the Settings tabs accordingly (with a manual **Navigator view / Dock view** toggle in the header).
+- **Dock mode (`com.oculus.systemux`) support (`SystemUxMods`)**:
+  - Added `com.oculus.systemux` to LSPosed scope and `QuestNavigatorMods`.
+  - Customizable **Dock Library grid columns** (`3–7` columns) by hooking `LibraryRecyclerView$initialize$manager$1` and `GridLayoutManager.setSpanCount(int)`.
+  - Feature-gate toggles for Dock Library: **Hide Quest+ in Library**, **Hide Worlds in Library**, **Hide PC tab in Library**, and **Hide Edu banner**.
+  - **Kill launcher** also restarts `com.oculus.systemux` when in Dock mode.
+
+### Fixed
+- **Passthrough live apply & slider hover crash**: Single-quoted `#RRGGBB` values in `PassthroughColor.apply()` so `/system/bin/sh` doesn't treat `#` as a comment, added empty-string guards in `querySync()` / `parseColorSafe()`, and deferred `renderPassthroughStatus` via `container.post(...)` to prevent `ViewGroup.dispatchHoverEvent` NPEs when releasing sliders in VR.
+
 ## [1.0.173] - 2026-12-07
 
 ### Added & Improved

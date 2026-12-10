@@ -46,6 +46,8 @@ public final class SettingsActivity extends AppCompatActivity {
     private SharedPreferences preferences;
     private LinearLayout content;
     private int selectedTab;
+    private UiMode.Mode detectedMode = UiMode.Mode.DETECTING;
+    private boolean viewingDockMode;
     private PassthroughColor.State ptSaved;
     private PassthroughColor.State ptDraft;
 
@@ -77,6 +79,20 @@ public final class SettingsActivity extends AppCompatActivity {
             });
         }
         showSettings();
+        probeUiMode();
+    }
+
+    private void probeUiMode() {
+        UiMode.probe(mode -> runOnUiThread(() -> {
+            detectedMode = mode;
+            if (mode == UiMode.Mode.DOCK) {
+                viewingDockMode = true;
+            } else if (mode == UiMode.Mode.NAVIGATOR) {
+                viewingDockMode = false;
+            }
+            selectedTab = 0;
+            showSettings();
+        }));
     }
 
     private void showSettings() {
@@ -103,6 +119,7 @@ public final class SettingsActivity extends AppCompatActivity {
         }
 
         restartButton();
+        modeBanner();
         text("Settings save automatically. Restart Library to apply changes.", 15, 0xffb6bfce);
 
         TabLayout tabs = new TabLayout(this);
@@ -113,7 +130,10 @@ public final class SettingsActivity extends AppCompatActivity {
         content.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
 
         List<LinearLayout> pages = new ArrayList<>();
-        String[] titles = {"Grid", "Navigation", "Dock", "Apps", "Passthrough"};
+        String[] titles = viewingDockMode
+                ? new String[]{"Dock Library", "Apps", "Passthrough"}
+                : new String[]{"Grid", "Navigation", "Dock", "Apps", "Passthrough"};
+        if (selectedTab >= titles.length) selectedTab = 0;
         for (int i = 0; i < titles.length; i++) {
             tabs.addTab(tabs.newTab().setText(titles[i]), i == selectedTab);
             LinearLayout page = new LinearLayout(this);
@@ -141,81 +161,153 @@ public final class SettingsActivity extends AppCompatActivity {
 
         LinearLayout root = content;
         try {
-            content = pages.get(0);
-            section("App grid");
-            toggle("Customize grid", "custom_grid", true);
-            toggle("Aligned rows", "aligned", true);
-            slider("Columns", "columns", 4, 8, 6, value -> value + " columns");
-            slider("Rows", "rows", 2, 6, 4, value -> value + " rows");
-            text("Tiles shrink to fit the rows on a page. Raise the columns to fill the width again.",
-                    14, 0xffb6bfce);
-            slider("Page animation", "page_speed", 1, 4, 2, value -> value + "× speed");
-            toggle("Separate folder grid", "custom_collection_grid", false);
-            slider("Folder columns", "collection_columns", 4, 8, 6, value -> value + " columns");
-            slider("Folder rows", "collection_rows", 2, 6, 4, value -> value + " rows");
+            if (viewingDockMode) {
+                content = pages.get(0);
+                dockLibrarySection();
 
-            content = pages.get(1);
-            section("Navigation");
-            toggle("Expanded left tabs", "sidebar", true);
-            text("Search and Sort remain available.", 14, 0xffb6bfce);
-            toggle("Sidebar rows from the top", "top_sidebar", true);
-            text("On, the rows start from the top, dropped clear of it, and hold still when Sort comes "
-                    + "and goes. Off, Library centres them and they shift by half a row.", 14, 0xffb6bfce);
-            defaultTabButton();
-            collectionBarButton();
-            toggle("Hide Horizon+ banner", "hide_horizon_plus_banner", false);
-            toggle("Pin to top menu entry", "pinning", false);
-            text("Off by default: Library already has its own pin to top.", 14, 0xffb6bfce);
-            section("Sidebar tabs");
-            text("Off hides the tab. Search and Sort always stay, and a tab this Library does not "
-                    + "have, or has nothing to put in, is a switch that does nothing.", 14, 0xffb6bfce);
-            for (String tab : Hidden.TABS) toggle(Hidden.label(tab), Hidden.tabKey(tab), Hidden.tabShown(tab));
+                content = pages.get(1);
+                appsSection();
 
-            content = pages.get(2);
-            section("Bottom bar");
-            text("Use each switch to show or hide an item. Long-press and drag a row to reorder it.",
-                    14, 0xffb6bfce);
-            bottomBarEditor();
-            submenu("Status indicators", () -> {
-                toggle("Battery percentage", "battery_percentage", false);
-                for (String item : Hidden.STATUS_INDICATORS) {
-                    toggle(Hidden.label(item), Hidden.statusKey(item), true);
-                }
-            });
-            submenu("Wayfinder menu", () -> {
-                text("Show, hide, or long-press and drag to reorder Wayfinder menu items.", 14, 0xffb6bfce);
-                wayfinderEditor();
-            });
+                content = pages.get(2);
+                section("Passthrough color");
+                passthroughColorSection();
+            } else {
+                content = pages.get(0);
+                section("App grid");
+                toggle("Customize grid", "custom_grid", true);
+                toggle("Aligned rows", "aligned", true);
+                slider("Columns", "columns", 4, 8, 6, value -> value + " columns");
+                slider("Rows", "rows", 2, 6, 4, value -> value + " rows");
+                text("Tiles shrink to fit the rows on a page. Raise the columns to fill the width again.",
+                        14, 0xffb6bfce);
+                slider("Page animation", "page_speed", 1, 4, 2, value -> value + "× speed");
+                toggle("Separate folder grid", "custom_collection_grid", false);
+                slider("Folder columns", "collection_columns", 4, 8, 6, value -> value + " columns");
+                slider("Folder rows", "collection_rows", 2, 6, 4, value -> value + " rows");
 
-            content = pages.get(3);
-            section("Hiding apps");
-            toggle("Allow hiding any app", "hide_any_app", true);
-            text("Library will not offer Hide on Store, Chats or the other system apps. On, every tile's "
-                    + "menu offers it, and the Hidden section unhides them again.", 14, 0xffb6bfce);
-            toggle("One-click hide (skip confirmation)", "one_click_hide", false);
-            section("Sideloaded apps");
-            toggle("Move launcher apps into the library", "promote_apps", true);
-            toggle("High-resolution original icons", "high_res_icons", true);
-            toggle("Store names and artwork", "store_metadata", true);
-            text("Looks up names and store artwork for sideloaded apps in the community catalogue and "
-                    + "saves them. They appear the next time Library asks for the app.", 14, 0xffb6bfce);
-            toggle("Prefer square cover art", "store_covers", true);
-            text("On, tiles use the store's square art, as they do for store apps; off, they use the "
-                    + "store icon. The other one, then the app's own icon, fill in where it is "
-                    + "missing.", 14, 0xffb6bfce);
-            submenu("Keep in Unknown Sources", () -> excludedSideloadedEditor());
-            clearArtworkButton();
-            section("App safety");
-            toggle("Hide “Restore App” warning", "hide_unofficial_dialog", true);
-            text("Stops the app manager's warning that a store app has been sideloaded or modified. "
-                    + "It takes effect on the app's next launch; the first time needs a reboot.", 14, 0xffb6bfce);
+                content = pages.get(1);
+                section("Navigation");
+                toggle("Expanded left tabs", "sidebar", true);
+                text("Search and Sort remain available.", 14, 0xffb6bfce);
+                toggle("Sidebar rows from the top", "top_sidebar", true);
+                text("On, the rows start from the top, dropped clear of it, and hold still when Sort comes "
+                        + "and goes. Off, Library centres them and they shift by half a row.", 14, 0xffb6bfce);
+                defaultTabButton();
+                collectionBarButton();
+                toggle("Hide Horizon+ banner", "hide_horizon_plus_banner", false);
+                toggle("Pin to top menu entry", "pinning", false);
+                text("Off by default: Library already has its own pin to top.", 14, 0xffb6bfce);
+                section("Sidebar tabs");
+                text("Off hides the tab. Search and Sort always stay, and a tab this Library does not "
+                        + "have, or has nothing to put in, is a switch that does nothing.", 14, 0xffb6bfce);
+                for (String tab : Hidden.TABS) toggle(Hidden.label(tab), Hidden.tabKey(tab), Hidden.tabShown(tab));
 
-            content = pages.get(4);
-            section("Passthrough color");
-            passthroughColorSection();
+                content = pages.get(2);
+                section("Bottom bar");
+                text("Use each switch to show or hide an item. Long-press and drag a row to reorder it.",
+                        14, 0xffb6bfce);
+                bottomBarEditor();
+                submenu("Status indicators", () -> {
+                    toggle("Battery percentage", "battery_percentage", false);
+                    for (String item : Hidden.STATUS_INDICATORS) {
+                        toggle(Hidden.label(item), Hidden.statusKey(item), true);
+                    }
+                });
+                submenu("Wayfinder menu", () -> {
+                    text("Show, hide, or long-press and drag to reorder Wayfinder menu items.", 14, 0xffb6bfce);
+                    wayfinderEditor();
+                });
+
+                content = pages.get(3);
+                appsSection();
+
+                content = pages.get(4);
+                section("Passthrough color");
+                passthroughColorSection();
+            }
         } finally {
             content = root;
         }
+    }
+
+    private void modeBanner() {
+        String detectedLabel = switch (detectedMode) {
+            case DETECTING -> "Detecting UI mode…";
+            case DOCK -> "Detected: Dock mode (com.oculus.systemux)";
+            case NAVIGATOR -> "Detected: Navigator mode (com.oculus.panelapp.library)";
+            case UNKNOWN -> "UI mode not auto-detected (select below)";
+        };
+        TextView info = text(detectedLabel, 13, ACCENT);
+        info.setPadding(0, dp(4), 0, dp(4));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.bottomMargin = dp(6);
+
+        MaterialButton navBtn = new MaterialButton(this);
+        navBtn.setText((!viewingDockMode ? "✓ " : "") + "Navigator mods");
+        navBtn.setAllCaps(false);
+        navBtn.setEnabled(viewingDockMode);
+        navBtn.setOnClickListener(v -> {
+            viewingDockMode = false;
+            selectedTab = 0;
+            showSettings();
+        });
+        LinearLayout.LayoutParams navLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        navLp.rightMargin = dp(6);
+        row.addView(navBtn, navLp);
+
+        MaterialButton dockBtn = new MaterialButton(this);
+        dockBtn.setText((viewingDockMode ? "✓ " : "") + "Dock mods");
+        dockBtn.setAllCaps(false);
+        dockBtn.setEnabled(!viewingDockMode);
+        dockBtn.setOnClickListener(v -> {
+            viewingDockMode = true;
+            selectedTab = 0;
+            showSettings();
+        });
+        LinearLayout.LayoutParams dockLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        dockLp.leftMargin = dp(6);
+        row.addView(dockBtn, dockLp);
+
+        content.addView(row, rowLp);
+    }
+
+    private void dockLibrarySection() {
+        section("Dock mode Library (SystemUX)");
+        text("Requires com.oculus.systemux enabled in LSPosed scope.", 14, 0xffb6bfce);
+        toggle("Customize Dock Library grid", "dock_custom_grid", false);
+        slider("Dock grid columns", "dock_columns", 3, 7, 4, value -> value + " columns");
+        section("Hide tabs & banners");
+        toggle("Hide Quest+ in Library", "dock_hide_quest_plus", false);
+        toggle("Hide Worlds in Library", "dock_hide_worlds", false);
+        toggle("Hide PC tab in Library", "dock_hide_pc_tab", false);
+        toggle("Hide Edu banner", "dock_hide_edu_banner", false);
+    }
+
+    private void appsSection() {
+        section("Hiding apps");
+        toggle("Allow hiding any app", "hide_any_app", true);
+        text("Library will not offer Hide on Store, Chats or the other system apps. On, every tile's "
+                + "menu offers it, and the Hidden section unhides them again.", 14, 0xffb6bfce);
+        toggle("One-click hide (skip confirmation)", "one_click_hide", false);
+        section("Sideloaded apps");
+        toggle("Move launcher apps into the library", "promote_apps", true);
+        toggle("High-resolution original icons", "high_res_icons", true);
+        toggle("Store names and artwork", "store_metadata", true);
+        text("Looks up names and store artwork for sideloaded apps in the community catalogue and "
+                + "saves them. They appear the next time Library asks for the app.", 14, 0xffb6bfce);
+        toggle("Prefer square cover art", "store_covers", true);
+        text("On, tiles use the store's square art, as they do for store apps; off, they use the "
+                + "store icon. The other one, then the app's own icon, fill in where it is "
+                + "missing.", 14, 0xffb6bfce);
+        submenu("Keep in Unknown Sources", () -> excludedSideloadedEditor());
+        clearArtworkButton();
+        section("App safety");
+        toggle("Hide “Restore App” warning", "hide_unofficial_dialog", true);
+        text("Stops the app manager's warning that a store app has been sideloaded or modified. "
+                + "It takes effect on the app's next launch; the first time needs a reboot.", 14, 0xffb6bfce);
     }
 
     /**
